@@ -1,6 +1,7 @@
 import { songs as original, themes } from "./seed.js";
 import { weekKey, timeZone, dublinTime } from "./shared.js";
 import { api, staticOnly } from "./api.js";
+import { createQueue } from "./player.js";
 
 const $ = (selector) => document.querySelector(selector);
 const escape = (text) =>
@@ -15,9 +16,7 @@ const month = $("#month");
 const dialog = $("dialog");
 const songs = [...original];
 let filtered = [];
-let queue = [],
-  current,
-  toastTimer;
+let queue, player, toastTimer;
 const dateFormat = (options) => new Intl.DateTimeFormat("en-IE", { timeZone, ...options });
 const short = dateFormat({ day: "numeric", month: "short" });
 const full = dateFormat({ day: "numeric", month: "short", year: "numeric" });
@@ -161,26 +160,58 @@ function search(value) {
   render();
 }
 
-function playTrack(index) {
-  current = index;
-  const song = queue[index];
-  $("#playing").textContent = song.name + " · " + song.band;
-  $("#youtube").href = "https://youtu.be/" + song.id;
-  const rest = queue.slice(index + 1).map((s) => s.id);
-  const playlist = rest.length ? "&playlist=" + rest.join(",") : "";
-  $("#video").innerHTML =
-    `<iframe title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen src="https://www.youtube-nocookie.com/embed/${song.id}?autoplay=1&rel=0${playlist}"></iframe>`;
-  $("#prev").disabled = index === 0;
-  $("#next").disabled = index === queue.length - 1;
-  dialog.showModal();
+function connectPlayer() {
+  const frame = $("#video iframe");
+  if (!frame || !dialog.open) return;
+  player = new YT.Player(frame, {
+    events: {
+      onStateChange({ target, data }) {
+        if (target !== player || !dialog.open) return;
+        if (data === YT.PlayerState.PLAYING) {
+          queue.playing(new URL(target.getVideoUrl()).searchParams.get("v"));
+        } else if (data === YT.PlayerState.ENDED) {
+          queue.ended();
+        }
+      },
+    },
+  });
 }
-$("#prev").onclick = () => playTrack(current - 1);
-$("#next").onclick = () => playTrack(current + 1);
+
+function playTrack(song, index, length) {
+  const position = length > 1 ? `${index + 1} / ${length} · ` : "";
+  $("#playing").textContent = position + song.name + " · " + song.band;
+  $("#youtube").href = "https://youtu.be/" + song.id;
+  $("#prev").disabled = index === 0;
+  $("#next").disabled = index === length - 1;
+  if (player?.loadVideoById) {
+    player.loadVideoById(song.id);
+    return;
+  }
+
+  // Start the first video immediately, even while the iframe API is loading.
+  player?.destroy();
+  $("#video").innerHTML =
+    `<iframe title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen src="https://www.youtube-nocookie.com/embed/${song.id}?autoplay=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}"></iframe>`;
+  if (!dialog.open) dialog.showModal();
+  if (window.YT?.Player) connectPlayer();
+  else if (!window.onYouTubeIframeAPIReady) {
+    window.onYouTubeIframeAPIReady = connectPlayer;
+    const script = document.createElement("script");
+    script.src = "https://www.youtube.com/iframe_api";
+    document.head.append(script);
+  }
+}
+$("#prev").onclick = () => queue.previous();
+$("#next").onclick = () => queue.next();
 $("#close").onclick = () => dialog.close();
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close();
 };
-dialog.onclose = () => $("#video").replaceChildren();
+dialog.onclose = () => {
+  player?.destroy();
+  player = queue = null;
+  $("#video").replaceChildren();
+};
 
 $("main").onclick = async (e) => {
   const button = e.target.closest("button");
@@ -190,8 +221,9 @@ $("main").onclick = async (e) => {
   if (data.person) search(data.person);
   if (data.play) {
     const start = Number(data.play);
-    queue = data.length ? filtered.slice(start, start + Number(data.length)) : [filtered[start]];
-    playTrack(0);
+    const tracks = filtered.slice(start, start + Number(data.length || 1));
+    queue = createQueue(tracks, playTrack);
+    queue.next();
   }
   if (data.copy) {
     const url = "https://youtu.be/" + filtered[data.copy].id;
