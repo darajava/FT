@@ -56,7 +56,7 @@ export class Archive extends DurableObject {
     const day = new Date().toISOString().slice(0, 10);
     const usage = kv.get("usage");
     const count = (usage?.day === day ? usage.count : 0) + fresh.length;
-    if (count > 500) return { status: 429, error: "Daily import limit reached. Resume tomorrow." };
+    if (count > 200) return { status: 429, error: "This batch exceeds the 200-link daily limit. Resume after midnight UTC." };
     kv.put("usage", { day, count });
     this.busy = true;
     try {

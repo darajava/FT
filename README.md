@@ -15,7 +15,7 @@ npm run deploy -- --secrets-file .dev.vars
 
 This deploys `friday-tunes` and creates the SQLite-backed Archive Durable Object. Use the resulting workers.dev URL for both the library and `/admin`. The deployment leaves DNS and the current GitHub Pages site alone. Keep the Worker name, Archive class and object name stable across deploys to retain imports.
 
-To keep the existing domain on GitHub Pages, set `pagesApi` in `app/api.js` to the deployed Worker URL without a trailing slash and publish the frontend on `master`. The API allows requests from `https://fridaytunes.xyz`. Until connected, the library serves the original songs and the admin page can preview imports.
+The [live admin page](https://fridaytunes.xyz/admin/) and library use `https://friday-tunes.darajava.workers.dev` for the API. If the Worker moves, update `pagesApi` in `app/api.js` and publish the frontend on `master`. The API allows requests from `https://fridaytunes.xyz`.
 
 ## Updating the library
 
@@ -24,7 +24,7 @@ Open `/admin`, paste the entire WhatsApp text export or choose a text file, chec
 - The original 748 tracks and themes are in `app/seed.js`. New tracks and changed weekly themes are stored separately and merged when the library loads.
 - Day-first iOS and Android dates use Europe/Dublin time. Posts must be strictly newer than the latest song. A later repost is a new share. The importer remembers rejected links after the cutoff.
 - The browser sends new YouTube IDs, posting details and up to five comments including the caption. YouTube supplies the title and channel. OpenAI receives metadata and comment text, then song lists for affected weeks. Both calls use `gpt-6.3-astra` with low reasoning and storage disabled. Only the selected reaction is published with each song.
-- The public endpoint accepts ten links per batch and 500 link attempts per UTC day. Anyone can spend API credit and publish songs or comments. The cap limits attempts, not cost.
+- The public endpoint accepts ten links per batch and 200 link attempts per UTC day. Anyone can spend API credit and publish songs or comments. The cap limits attempts, not cost.
 
 ## Privacy and checks
 

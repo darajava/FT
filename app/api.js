@@ -1,5 +1,5 @@
 // Only GitHub Pages needs a separate Worker origin. Local and workers.dev use same-origin requests.
-const pagesApi = "";
+const pagesApi = "https://friday-tunes.darajava.workers.dev";
 const onPages = location.hostname === "fridaytunes.xyz";
 const origin = onPages ? pagesApi : "";
 export const staticOnly = onPages && !pagesApi;

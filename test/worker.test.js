@@ -144,6 +144,23 @@ it("blocks overlapping writes until the current batch finishes", async () => {
   expect(await read()).toMatchObject({ songs: [], cutoff, skipped: [] });
 });
 
+it("allows the 200th link, blocks the 201st before lookup and resets on a new UTC day", async () => {
+  const setUsage = (day, count) =>
+    runInDurableObject(exports.Archive.getByName("friday-tunes"), (_, state) => {
+      state.storage.kv.put("usage", { day, count });
+    });
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+  await setUsage(new Date().toISOString().slice(0, 10), 199);
+  const next = { ...item, id: "22222222222" };
+  expect((await send([item, next])).status).toBe(429);
+  expect((await send([item])).status).toBe(200);
+  expect((await send([next])).status).toBe(429);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await setUsage("2026-01-01", 200);
+  expect((await send([next])).status).toBe(200);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
 it("rejects malformed or future submissions before external requests", async () => {
   vi.stubGlobal("fetch", vi.fn());
   for (const bad of [{ id: "bad" }, { context: [null] }, { postedOn: "2099-01-01T10:00:00.000Z" }]) {
