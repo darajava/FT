@@ -24,6 +24,7 @@ export class Archive extends DurableObject {
 
   library() {
     const kv = this.ctx.storage.kv;
+    const day = new Date().toISOString().slice(0, 10);
     const songs = Array.from(kv.list({ prefix: "song/" }), ([, song]) => song);
     const cutoff = latest([...seed, ...songs]);
     const skipped = Array.from(kv.list({ prefix: "skip/" }), ([k]) => k.slice(5)).filter(
@@ -34,13 +35,15 @@ export class Archive extends DurableObject {
       themes: kv.get("themes") || {},
       cutoff,
       skipped,
+      day,
+      dailyLimit: day === "2026-12-12" ? 300 : 200,
       configured: Boolean(this.env.OPENAI_API_KEY),
     };
   }
 
   async append(items) {
     if (this.busy) return { status: 409, error: "Another import is running. Please retry shortly." };
-    const { songs, themes, cutoff, skipped, configured } = this.library();
+    const { songs, themes, cutoff, skipped, configured, day, dailyLimit } = this.library();
     const seen = new Set(skipped);
     const fresh = items.filter((item) => {
       const id = identity(item);
@@ -53,10 +56,11 @@ export class Archive extends DurableObject {
 
     // Cap spending on this intentionally public endpoint, including failed attempts.
     const kv = this.ctx.storage.kv;
-    const day = new Date().toISOString().slice(0, 10);
     const usage = kv.get("usage");
     const count = (usage?.day === day ? usage.count : 0) + fresh.length;
-    if (count > 200) return { status: 429, error: "This batch exceeds the 200-link daily limit. Resume after midnight UTC." };
+    if (count > dailyLimit) {
+      return { status: 429, error: `This batch exceeds the ${dailyLimit}-link daily limit. Resume after midnight UTC.` };
+    }
     kv.put("usage", { day, count });
     this.busy = true;
     try {

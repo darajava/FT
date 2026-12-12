@@ -33,6 +33,7 @@ const output = (results) =>
   });
 const track = { is_song: true, band: "Group", title: "Test", genre: "Pop", reaction: 0 };
 afterEach(async () => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   await reset();
 });
@@ -144,19 +145,25 @@ it("blocks overlapping writes until the current batch finishes", async () => {
   expect(await read()).toMatchObject({ songs: [], cutoff, skipped: [] });
 });
 
-it("allows the 200th link, blocks the 201st before lookup and resets on a new UTC day", async () => {
+it.each([
+  ["2026-12-11", 200],
+  ["2026-12-12", 300],
+  ["2026-12-13", 200],
+])("enforces the %s limit of %i attempts and resets at midnight UTC", async (day, limit) => {
+  vi.setSystemTime(new Date(day + "T23:59:59Z"));
+  expect(await read()).toMatchObject({ day, dailyLimit: limit });
   const setUsage = (day, count) =>
     runInDurableObject(exports.Archive.getByName("friday-tunes"), (_, state) => {
       state.storage.kv.put("usage", { day, count });
     });
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
-  await setUsage(new Date().toISOString().slice(0, 10), 199);
+  await setUsage(day, limit - 1);
   const next = { ...item, id: "22222222222" };
   expect((await send([item, next])).status).toBe(429);
   expect((await send([item])).status).toBe(200);
   expect((await send([next])).status).toBe(429);
   expect(fetch).toHaveBeenCalledTimes(1);
-  await setUsage("2026-01-01", 200);
+  vi.setSystemTime(new Date(Date.now() + 1000));
   expect((await send([next])).status).toBe(200);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
