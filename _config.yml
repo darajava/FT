@@ -1,0 +1,11 @@
+# GitHub Pages should serve only the browser app.
+exclude:
+  - src
+  - test
+  - node_modules
+  - package.json
+  - package-lock.json
+  - cloudflare.config.ts
+  - vite.config.js
+  - vitest.config.js
+  - README.md

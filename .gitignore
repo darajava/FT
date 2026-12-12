@@ -1,2 +1,9 @@
 node_modules
-.env
+.env*
+.dev.vars*
+.cloudflare
+.wrangler
+dist
+.DS_Store
+src/chat.txt
+src/output/

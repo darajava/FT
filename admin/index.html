@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Import · Friday Tunes</title>
+    <link rel="icon" href="/app/record.svg" />
+    <link rel="stylesheet" href="/app/site.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/"><img src="/app/record.svg" alt="" />Friday Tunes</a>
+        <a class="back" href="/">← Library</a>
+      </div>
+    </header>
+    <main class="wrap admin">
+      <div class="banner">
+        <div class="kicker">Admin / WhatsApp</div>
+        <h1>Import tunes</h1>
+        <div id="cutoff">Checking the archive…</div>
+      </div>
+      <form>
+        <label for="chat">WhatsApp export</label>
+        <p>
+          Paste the whole chat or <label class="file" for="file">choose a .txt file</label>. Dates use
+          day/month/year and Dublin time.
+        </p>
+        <input type="file" id="file" accept=".txt,text/plain" hidden />
+        <textarea
+          id="chat"
+          placeholder="Paste your chat here…"
+          spellcheck="false"
+          autocomplete="off"
+        ></textarea>
+        <p>
+          Only new YouTube posts and up to four following messages leave your browser. Astra checks for songs
+          and picks reactions. Songs, names and selected comments will be public.
+        </p>
+        <progress hidden></progress>
+        <div role="status" id="status"></div>
+        <div class="actions">
+          <button class="primary" type="submit" disabled>Import tunes</button>
+          <button type="reset">Clear</button>
+          <a href="/" id="view" hidden>View library →</a>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="/app/admin.js"></script>
+  </body>
+</html>
