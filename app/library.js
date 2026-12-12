@@ -27,14 +27,19 @@ const copy =
   '<svg viewBox="0 0 24 24"><path d="M10 13.5a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2m2.5 4.5a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg>';
 const chat = '<svg viewBox="0 0 24 24"><path d="M5 18a9 9 0 1 1 4 2l-6 1z"/></svg>';
 
+const displayName = (name) => /^(sproat|sprout)$/i.test(name) ? "Scottish Kilted Gaylord Dave" : name;
+
 function prepare(song) {
+  const aliases = displayName(song.postedBy) !== song.postedBy ? "Sproat Sprout" : "";
+  song.postedBy = displayName(song.postedBy);
+  if (song.reply?.poster) song.reply.poster = displayName(song.reply.poster);
   const title = song.title.toLowerCase().startsWith(song.band.toLowerCase() + " ")
     ? song.title.slice(song.band.length).replace(/^\s*[-–—:]?\s*/, "")
     : song.title;
   song.name = title.replace(/\s*\((?:official (?:music )?)?video\)$/i, "") || song.title;
   song.date = new Date(song.postedOn);
   song.week = weekKey(song.postedOn);
-  song.search = [song.title, song.band, song.genre, song.postedBy].join(" ").toLowerCase();
+  song.search = [song.title, song.band, song.genre, song.postedBy, aliases].join(" ").toLowerCase();
 }
 
 function card(song, index) {
@@ -54,7 +59,7 @@ function card(song, index) {
     </div>
     <div class="artist">${escape(song.band)} <span>·</span> ${escape(song.genre)}</div>
     <div class="by"><button data-person="${who}"><b style="background:${color}">${escape(song.postedBy[0])}</b>${who}</button>
-      <span>·</span> ${short.format(song.date)}
+      <span>·</span> <time>${short.format(song.date)}</time>
     </div>
     ${song.reply?.poster ? `<div class="quote">${chat}<div><strong>${escape(song.reply.poster)}</strong> ${escape(song.reply.reply)}</div></div>` : ""}
   </article>`;
